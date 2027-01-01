@@ -11,7 +11,7 @@ class FavoriteService:
 
     @staticmethod
     def add(user_id: str, listing_id: str):
-        listing = Listing.query.get(listing_id)
+        listing = db.session.get(Listing, listing_id)
         if not listing:
             raise ValueError("Listing not found")
 

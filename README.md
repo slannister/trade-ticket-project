@@ -1,131 +1,68 @@
-# TikSwap - 票券交易交流站
+# TikSwap · 票券交易交流站
 
-[![Python](https://img.shields.io/badge/Python-3.7+-blue.svg)](https://www.python.org/)
-[![Flask](https://img.shields.io/badge/Flask-3.0-green.svg)](https://flask.palletsprojects.com/)
-[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-3.1-orange.svg)](https://www.sqlalchemy.org/)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+A bilingual Next.js marketplace with a Flask API for finding tickets, exchanging items, and contacting sellers. Its search combines keywords, location, minimum quantity and date ranges before paginating the results.
 
-A lightweight marketplace for ticket trading and collectibles, supporting both fixed-price listings and barter-style exchanges. Built with Flask and vanilla JavaScript.
+## Try a local demo
 
----
+Use Python 3.11 and run these commands from the repository root.
 
-## Features
-
-| Feature | Description |
-|---------|-------------|
-| **Multi-language** | One-click switching between Traditional Chinese and English |
-| **Real-time Chat** | Built-in messaging between buyers and sellers |
-| **Read Status** | Unread message tracking with visual indicators |
-| **Favorites** | Save interesting listings for later |
-| **Listing Management** | Full CRUD with status updates (active/sold/closed) |
-| **Dark/Light Theme** | System-wide theme toggle |
-| **Responsive Design** | Works on desktop and tablet |
-
----
-
-## Tech Stack
-
-### Backend
-- **Framework**: Flask 3.0
-- **ORM**: Flask-SQLAlchemy 3.1
-- **Authentication**: Flask-JWT-Extended 4.6 + Bcrypt
-- **Database**: SQLite (dev) / PostgreSQL (prod)
-- **API Style**: RESTful JSON
-
-### Frontend
-- **Vanilla JavaScript** - No framework dependencies
-- **CSS Variables** - Custom properties for theming
-- **ES Modules** - Organized in API / Modules / Utils / i18n layers
-
----
-
-## Project Structure
-
-```
-trade-ticket-project/
-├── run.py                     # Application entry point
-├── config.py                  # Environment configuration
-├── requirements.txt           # Python dependencies
-│
-├── src/                       # Backend source
-│   ├── extensions.py          # Flask extensions (db, jwt, bcrypt)
-│   ├── models.py              # SQLAlchemy models
-│   │
-│   ├── services/              # Business logic layer
-│   │   ├── auth_service.py    # Authentication
-│   │   ├── listing_service.py # Listing management
-│   │   ├── inquiry_service.py # Messaging
-│   │   └── favorite_service.py # Favorites
-│   │
-│   ├── routes/                # Route controllers
-│   │   ├── auth.py
-│   │   ├── listings.py
-│   │   ├── inquiries.py
-│   │   ├── favorites.py
-│   │   └── upload.py
-│   │
-│   └── utils/                 # Utilities
-│       ├── responses.py        # Standardized API responses
-│       └── validators.py      # Input validation
-│
-├── static/                    # Frontend assets
-│   ├── css/
-│   │   └── styles.css         # Global styles
-│   └── js/
-│       ├── app.js             # Homepage entry
-│       ├── detail.js          # Detail page entry
-│       ├── api/               # API clients
-│       │   ├── client.js      # Fetch wrapper
-│       │   ├── auth.js
-│       │   ├── listings.js
-│       │   └── inquiries.js
-│       ├── modules/           # Feature modules
-│       │   ├── auth.js        # Auth state management
-│       │   ├── chat.js        # Chat panel
-│       │   ├── listings.js    # Listing operations
-│       │   ├── favorites.js  # Favorites management
-│       │   ├── messages.js   # Message list
-│       │   ├── filters.js    # Search filters
-│       │   └── pagination.js # Pagination
-│       ├── i18n/              # Internationalization
-│       │   ├── index.js
-│       │   ├── en.js
-│       │   └── zh-TW.js
-│       └── utils/             # Utilities
-│           ├── date.js
-│           ├── dom.js
-│           ├── storage.js
-│           └── toast.js
-│
-├── templates/                 # Jinja2 templates
-│   ├── index.html
-│   ├── detail.html
-│   ├── profile.html
-│   └── reset_password.html
-│
-├── instance/                  # Database directory
-│   └── tikswap.db
-│
-└── uploads/                   # Uploaded files
-    └── listings/
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python demo.py
 ```
 
----
+The API runs on port 5050. It creates 24 fictional listings in memory, ignores the configured database URL and uses a temporary directory for uploads. Stopping the process clears the demo. Use disposable test accounts.
+
+In a second terminal, use Node.js 24 and pnpm 11.
+
+```bash
+cd web
+pnpm install --frozen-lockfile
+pnpm dev --hostname 127.0.0.1
+```
+
+Open [TikSwap](http://127.0.0.1:3000/) in your browser.
+
+1. 兩頁各有 12 筆票券。輸入「台中 爵士」並按搜尋，可分別移除兩個關鍵字。
+2. 開啟「進階篩選」，把「至少幾張」設為 2，按「套用」。只會剩下「春日爵士音樂會 · 2 張」。
+3. 選擇「清除」回到全部票券。註冊測試帳號後，試著收藏一張票，或刊登自己的票券。
 
 ## Architecture
 
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   Routes    │ ──▶ │  Services   │ ──▶ │   Models    │
-│ (Controller)│     │   (Logic)   │     │     (M)     │
-└─────────────┘     └─────────────┘     └─────────────┘
-       │                   │                   │
-       ▼                   ▼                   ▼
-  HTTP Request      Business Logic       SQLAlchemy
-    Response        & Validation           Models
+- [Next.js App Router](web/app/page.tsx) renders the marketplace in Traditional Chinese or English. It supports light and dark themes, ticket details, saved listings, member profiles, conversation threads and a listing editor with photos. Use the inbox refresh button to retrieve new messages.
+- [Next.js rewrites](web/next.config.mjs) route same-origin requests for `/api/*` and `/uploads/*` to Flask. Requests use the existing JSON contract and JWT authentication.
+- [Flask](app.py) owns account, ticket and conversation data. The legacy Flask templates remain available on the API port for compatibility. Start the web app on port 3000 for the Next.js interface.
+- For persistent development, run `python run.py` instead of the demo. In `web/`, run `TIKSWAP_API_URL=http://127.0.0.1:5000 pnpm dev --hostname 127.0.0.1`. Set the same variable at build time for a production build. Keep both servers local.
+
+## Search contract
+
+`GET /api/listings` returns `data.listings` and `data.pagination`. Try [the filtered demo response](http://127.0.0.1:5050/api/listings?search=%E5%8F%B0%E4%B8%AD+%E7%88%B5%E5%A3%AB&quantity_min=2).
+
+| Query | Behavior |
+| --- | --- |
+| `search` | Every whitespace-separated term must appear in the title, description or location. Up to 8 distinct terms and 200 characters. Percent and underscore match literally. |
+| `category`, `type`, `delivery` | Exact matches. Omit or use `all` to clear a condition. |
+| `quantity_min` | Positive whole number. |
+| `created_start`, `created_end`, `expires_start`, `expires_end` | Inclusive calendar dates in `YYYY-MM-DD` as stored, without timezone conversion. An expiry filter excludes listings with no expiry. |
+| `page`, `per_page` | Start at page 1 with 20 records by default. At most 100 records per page. Newest first, with descending listing ID for ties. |
+
+Invalid numbers, dates and reversed ranges return HTTP 400. The service eager-loads owners for each result page. The browser ignores late responses to superseded requests.
+
+## Run the tests
+
+```bash
+python -m unittest discover -s tests -v
 ```
 
----
+The Flask tests use a test client and in-memory SQLite. They cover multi-term matching, literal wildcards, end-of-day boundaries, stable pagination, registration, favorites, inquiries and clearing an expiry date. Check the TypeScript frontend separately.
+
+```bash
+cd web
+pnpm typecheck
+pnpm build
+```
 
 ## API Reference
 
@@ -139,7 +76,7 @@ trade-ticket-project/
 | GET | `/me` | Get current user | JWT |
 | PUT | `/profile` | Update profile | JWT |
 | POST | `/password/reset` | Request reset | - |
-| POST | `/password/update` | Change password | JWT |
+| PUT | `/profile/password` | Change password | JWT |
 
 ### Listings `/api/listings`
 
@@ -148,7 +85,6 @@ trade-ticket-project/
 | GET | `/` | List all (paginated) | - |
 | POST | `/` | Create listing | JWT |
 | GET | `/mine` | My listings | JWT |
-| GET | `/favorites` | Favorited listings | JWT |
 | GET | `/<id>` | Get by ID | - |
 | PUT | `/<id>` | Update listing | JWT |
 | PUT | `/<id>/status` | Update status | JWT |
@@ -175,39 +111,8 @@ trade-ticket-project/
 
 ---
 
-## Getting Started
+## Local configuration
 
-### Prerequisites
+The defaults in [config.py](config.py) are for development. Set `SECRET_KEY` and `JWT_SECRET_KEY` to private values outside version control. The default database lives at `instance/tikswap.db`. Set `DATABASE_URL` to select another SQLAlchemy database. Uploaded files go under `uploads/`.
 
-- Python 3.7+
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/slannister/trade-ticket-project.git
-cd trade-ticket-project
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Run the application
-python run.py
-```
-
-Open [http://localhost:5000](http://localhost:5000) in your browser.
-
-### Environment Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `SECRET_KEY` | Flask secret key | `dev-secret-key` |
-| `JWT_SECRET_KEY` | JWT signing key | `jwt-dev-secret` |
-| `DATABASE_URL` | Database connection | `sqlite:///instance/tikswap.db` |
-| `UPLOAD_FOLDER` | Upload directory | `uploads` |
-
----
-
-## License
-
-This project is for educational purposes.
+Password reset email delivery is not configured. This project is for educational use. It does not process payments or verify ticket ownership.

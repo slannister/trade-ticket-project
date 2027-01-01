@@ -53,7 +53,7 @@ class InquiryService:
         if not listing_id:
             raise ValueError("listing_id is required")
 
-        listing = Listing.query.get(listing_id)
+        listing = db.session.get(Listing, listing_id)
         if not listing:
             raise ValueError("Listing not found")
 
@@ -75,7 +75,7 @@ class InquiryService:
         if not parent_id:
             raise ValueError("parent_id is required")
 
-        parent = Inquiry.query.get(parent_id)
+        parent = db.session.get(Inquiry, parent_id)
         if not parent:
             raise ValueError("Inquiry not found")
 
@@ -92,7 +92,7 @@ class InquiryService:
 
     @staticmethod
     def mark_as_read(inquiry_id: str, user_id: str):
-        inquiry = Inquiry.query.get(inquiry_id)
+        inquiry = db.session.get(Inquiry, inquiry_id)
         if not inquiry:
             raise ValueError("Inquiry not found")
 
@@ -100,7 +100,7 @@ class InquiryService:
         # 1. They own the listing, OR
         # 2. They sent the original inquiry
         from src.models import Listing
-        listing = Listing.query.get(inquiry.listing_id)
+        listing = db.session.get(Listing, inquiry.listing_id)
         is_owner = listing and listing.owner_id == user_id
         is_sender = inquiry.sender_id == user_id
 

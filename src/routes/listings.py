@@ -1,6 +1,7 @@
 from flask import Blueprint, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from src.services import ListingService
+from src.utils.listing_filters import parse_listing_query
 from src.utils.responses import success, error, paginated
 
 listings_bp = Blueprint("listings", __name__)
@@ -8,20 +9,16 @@ listings_bp = Blueprint("listings", __name__)
 
 @listings_bp.route("", methods=["GET"])
 def get_listings():
-    page = request.args.get("page", 1, type=int)
-    per_page = request.args.get("per_page", 20, type=int)
-
-    filters = {
-        "category": request.args.get("category"),
-        "type": request.args.get("type"),
-        "delivery": request.args.get("delivery"),
-        "search": request.args.get("search")
-    }
+    try:
+        filters, page, per_page = parse_listing_query(request.args)
+    except ValueError as exc:
+        return error(str(exc), 400)
 
     items, total = ListingService.get_all(filters, page, per_page)
+    listings = [item.to_dict() for item in items]
     return success({
-        "listings": [l.to_dict() for l in items],
-        "pagination": paginated([l.to_dict() for l in items], total, page, per_page)
+        "listings": listings,
+        "pagination": paginated(listings, total, page, per_page)
     })
 
 

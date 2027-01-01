@@ -57,7 +57,7 @@ class AuthService:
 
     @staticmethod
     def get_user_by_id(user_id: str):
-        return User.query.get(user_id)
+        return db.session.get(User, user_id)
 
     @staticmethod
     def reset_password(email: str):
@@ -116,7 +116,7 @@ class AuthService:
 
     @staticmethod
     def update_profile(user_id: str, display_name: str = None, phone: str = None):
-        user = User.query.get(user_id)
+        user = db.session.get(User, user_id)
         if not user:
             raise ValueError("User not found")
 
@@ -134,7 +134,7 @@ class AuthService:
 
     @staticmethod
     def update_password(user_id: str, current_password: str, new_password: str):
-        user = User.query.get(user_id)
+        user = db.session.get(User, user_id)
         if not user:
             raise ValueError("User not found")
 
