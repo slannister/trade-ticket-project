@@ -6,6 +6,7 @@ import { Account } from './Account';
 import { Editor } from './Editor';
 import Detail from './Detail';
 import Poster from './Poster';
+import { inDemo, standalone, visitor } from './demo';
 
 type Panel = 'editor' | 'account' | 'detail' | 'messages';
 type Feed = 'all' | 'mine' | 'favorites';
@@ -13,6 +14,7 @@ type Results = { listings: Listing[]; pagination: { total: number; pages: number
 const fields = { type:'', delivery:'', quantity_min:'', created_start:'', created_end:'', expires_start:'', expires_end:'' };
 
 export default function Marketplace() {
+  const [demo, setDemo] = useState(standalone);
   const [en, setEn] = useState(false);
   const [night, setNight] = useState(false);
   const [user, setUser] = useState<User|null>(null);
@@ -46,7 +48,7 @@ export default function Marketplace() {
 
   function close() {
     setPanel(null); setResetToken(undefined); setSelected(undefined);
-    if (window.location.search) window.history.replaceState(null,'','/');
+    if (window.location.search && !standalone) window.history.replaceState(null,'',demo ? '?demo=1' : location.pathname);
   }
   function session(next:User|null, token?:string) {
     if (token) localStorage.setItem('auth_token',token);
@@ -57,11 +59,16 @@ export default function Marketplace() {
   useEffect(()=>{
     const controller = new AbortController();
     const {signal} = controller;
+    const demoActive = inDemo();
+    if (demoActive) {
+      setDemo(true);
+      setUser(visitor);
+    }
     const expire = () => {session(null);setPanel('account');};
     window.addEventListener('tikswap:expired',expire);
     setEn(localStorage.getItem('locale')==='en');
     setNight(localStorage.getItem('theme')==='dark');
-    if (localStorage.getItem('auth_token')) {
+    if (!demoActive && localStorage.getItem('auth_token')) {
       api<{user:User}>('/auth/me',{signal}).then(d=>setUser(d.user)).catch(e=>{
         if (!signal.aborted) setNotice(e.message);
       });
@@ -71,7 +78,7 @@ export default function Marketplace() {
       api<{listing:Listing}>('/listings/'+encodeURIComponent(url.get('id')!),{signal})
         .then(d=>{setSelected(d.listing);setPanel('detail');})
         .catch(e=>{if (!signal.aborted) setNotice(e.message);});
-    } else if (url.get('view')==='profile' || url.has('token')) {
+    } else if (!demoActive && (url.get('view')==='profile' || url.has('token'))) {
       setResetToken(url.get('token') || undefined);setPanel('account');
     }
     return ()=>{controller.abort(); window.removeEventListener('tikswap:expired',expire);};
@@ -131,6 +138,10 @@ export default function Marketplace() {
     } catch(e) {setNotice((e as Error).message);} finally {setSaving(false);}
   }
   function done() {close();setRefresh(v=>v+1);}
+  function savedListing() {
+    changeFeed('mine');
+    done();
+  }
   const rows=feed==='favorites'?saved:results;
   const nav:Record<Feed,string>={all:t('找票','Explore'),mine:t('我的刊登','My listings'),favorites:t('收藏','Saved')};
   const panelName={account:t('會員中心','Account'),detail:t('票券詳情','Ticket details'),messages:t('訊息','Inbox'),editor:selected?t('編輯刊登','Edit listing'):t('刊登票券','List tickets')};
@@ -143,11 +154,21 @@ export default function Marketplace() {
       <div className="tools">
         <button onClick={()=>{setEn(!en);localStorage.setItem('locale',en?'zh-TW':'en')}}>{en?'中':'EN'}</button>
         <button className="mode" aria-label={t('切換明暗','Switch theme')} onClick={()=>{setNight(!night);localStorage.setItem('theme',night?'light':'dark')}}>{night?'☀':'☾'}</button>
-        <button className="login" onClick={()=>setPanel('account')}>{user?.display_name || t('登入','Sign in')}</button>
+        {demo ? <span className="demoName">{t('體驗會員','Guest')}</span> :
+          <button className="login" onClick={()=>setPanel('account')}>{user?.display_name || t('登入','Sign in')}</button>}
         <button className="primary" onClick={()=>setPanel(user?'editor':'account')}>＋ {t('刊登','List')}</button>
       </div>
     </div></header>
     <main className="wrap">
+      {demo ? <section className="demoBanner">
+        <span>{t('示範資料 · 收藏、刊登與訊息只留在本頁，重新整理即清空。','Demo · Saved tickets, listings and messages reset on reload.')}</span>
+        <button onClick={() => standalone ? location.reload() : location.assign(location.pathname)}>
+          {standalone ? t('重設體驗','Reset demo') : t('離開體驗','Exit demo')}
+        </button>
+      </section> : !user && <section className="demoBanner">
+        <span>{t('直接試用 24 筆示範票券，體驗收藏、刊登和詢問。','Explore 24 demo listings without creating an account.')}</span>
+        <button onClick={() => location.assign('?demo=1')}>{t('免註冊試用 →','Try demo →')}</button>
+      </section>}
       <section className="headline">
         <h1>{browse?t('探索票券','Find tickets'):nav[feed]}<em>.</em></h1>
         {browse && <form onSubmit={search} className="search">
@@ -189,7 +210,7 @@ export default function Marketplace() {
             <Poster item={item}/>
             <div className="copy">
               <div className="meta">{[types[item.type]?.[Number(en)],item.location,item.delivery_method==='shipping'?t('寄件','Shipping'):item.delivery_method==='meetup'?t('面交','Meetup'):null].filter(Boolean).join(' / ')}</div>
-              <h2><button onClick={()=>{setSelected(item);setPanel('detail');window.history.replaceState(null,'','/?id='+encodeURIComponent(item.id))}}>{item.title}</button></h2>
+              <h2><button onClick={()=>{setSelected(item);setPanel('detail');if (!standalone) window.history.replaceState(null,'',(demo?'?demo=1&id=':'?id=')+encodeURIComponent(item.id))}}>{item.title}</button></h2>
               <footer><strong>{formatPrice(item,en)}</strong><span>{item.status!=='active'?t('已結束','Closed'):item.quantity+t(' 張',' tickets')}</span></footer>
             </div>
             <button className="heart" aria-label={t('收藏','Save')+' '+item.title} aria-pressed={liked} onClick={()=>favorite(item,liked)} disabled={saving}>{liked?'♥':'♡'}</button>
@@ -203,7 +224,7 @@ export default function Marketplace() {
     <dialog ref={dialog} onCancel={close} aria-labelledby="panel-title">
       <div className="dialog-title"><b id="panel-title">{panel && panelName[panel]}</b><button aria-label={t('關閉','Close')} onClick={close}>×</button></div>
       {panel==='detail' && selected && <Detail item={selected} user={user} en={en} onEdit={()=>setPanel('editor')} onSaved={done}/>}
-      {panel==='editor' && user && <Editor listing={selected} en={en} onSaved={done}/>}
+      {panel==='editor' && user && <Editor listing={selected} en={en} onSaved={savedListing} demo={demo}/>}
       {(panel==='account'||panel==='messages') && <Account user={user} onUser={session} en={en} view={panel} resetToken={resetToken}/>}
     </dialog>
   </div>;

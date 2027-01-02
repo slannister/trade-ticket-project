@@ -1,3 +1,4 @@
+import { demoRequest, inDemo } from './demo';
 export type User = { id: string; email: string; display_name: string; phone: string | null };
 export type Listing = {
   id: string;
@@ -20,6 +21,7 @@ export type Listing = {
   status: string;
 };
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (inDemo()) return demoRequest(path, options) as T;
   const headers = new Headers(options.headers);
   const token = localStorage.getItem('auth_token');
   if (token) headers.set('Authorization', 'Bearer ' + token);
