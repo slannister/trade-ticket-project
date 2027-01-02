@@ -1,5 +1,7 @@
 # TikSwap · 票券交易交流站
 
+**[免登入試用 · Try TikSwap](https://raw.githack.com/slannister/trade-ticket-project/28462ecd6c080529a921741463b62480030efd8a/demo/index.html)** · Choose **Open the page** if the preview host asks. Refresh to reset the fictional guest account.
+
 A bilingual Next.js marketplace with a Flask API for finding tickets, exchanging items, and contacting sellers. Its search combines keywords, location, minimum quantity and date ranges before paginating the results.
 
 ## Try the marketplace in 30 seconds
