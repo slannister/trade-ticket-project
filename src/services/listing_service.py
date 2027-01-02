@@ -1,4 +1,7 @@
 from datetime import datetime
+from sqlalchemy import or_
+from sqlalchemy.orm import joinedload
+
 from src.extensions import db
 from src.models import Listing
 from src.utils.validators import escape_html
@@ -10,6 +13,15 @@ def sanitize_text(text, max_length=1000):
         return None
     escaped = escape_html(str(text))
     return escaped[:max_length] if max_length else escaped
+
+
+def _expiry(value):
+    if value is None or value == "":
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Invalid expires_at format") from None
 
 
 class ListingService:
@@ -25,49 +37,29 @@ class ListingService:
                 query = query.filter(Listing.type == filters['type'])
             if filters.get('delivery') and filters['delivery'] != 'all':
                 query = query.filter(Listing.delivery_method == filters['delivery'])
-            if filters.get('search'):
-                search = f"%{filters['search']}%"
-                query = query.filter(
-                    db.or_(
-                        Listing.title.ilike(search),
-                        Listing.description.ilike(search)
-                    )
-                )
-            if filters.get('quantity_min'):
-                query = query.filter(Listing.quantity >= filters['quantity_min'])
-            if filters.get('created_start'):
-                try:
-                    start_date = datetime.fromisoformat(filters['created_start'])
-                    query = query.filter(Listing.created_at >= start_date)
-                except ValueError:
-                    pass
-            if filters.get('created_end'):
-                try:
-                    end_date = datetime.fromisoformat(filters['created_end'] + 'T23:59:59')
-                    query = query.filter(Listing.created_at <= end_date)
-                except ValueError:
-                    pass
-            if filters.get('expires_start'):
-                try:
-                    start_date = datetime.fromisoformat(filters['expires_start'])
-                    query = query.filter(Listing.expires_at >= start_date)
-                except ValueError:
-                    pass
-            if filters.get('expires_end'):
-                try:
-                    end_date = datetime.fromisoformat(filters['expires_end'] + 'T23:59:59')
-                    query = query.filter(Listing.expires_at <= end_date)
-                except ValueError:
-                    pass
+            for term in filters.get("search", []):
+                query = query.filter(or_(
+                    Listing.title.icontains(term, autoescape=True),
+                    Listing.description.icontains(term, autoescape=True),
+                    Listing.location.icontains(term, autoescape=True),
+                ))
+            if filters.get("quantity_min"):
+                query = query.filter(Listing.quantity >= filters["quantity_min"])
+            for field, column in (("created", Listing.created_at), ("expires", Listing.expires_at)):
+                if f"{field}_start" in filters:
+                    query = query.filter(column >= filters[f"{field}_start"])
+                if f"{field}_end" in filters:
+                    query = query.filter(column <= filters[f"{field}_end"])
 
-        query = query.order_by(Listing.created_at.desc())
         total = query.count()
-        items = query.offset((page - 1) * per_page).limit(per_page).all()
+        items = (query.options(joinedload(Listing.owner))
+                 .order_by(Listing.created_at.desc(), Listing.id.desc())
+                 .offset((page - 1) * per_page).limit(per_page).all())
         return items, total
 
     @staticmethod
     def get_by_id(listing_id: str):
-        return Listing.query.get(listing_id)
+        return db.session.get(Listing, listing_id)
 
     @staticmethod
     def get_by_owner(owner_id: str):
@@ -78,12 +70,7 @@ class ListingService:
         if not title or not type:
             raise ValueError("Title and type are required")
 
-        expires_at = None
-        if data and data.get('expires_at'):
-            try:
-                expires_at = datetime.fromisoformat(data['expires_at'].replace("Z", "+00:00"))
-            except ValueError:
-                raise ValueError("Invalid expires_at format")
+        expires_at = _expiry(data.get('expires_at')) if data else None
 
         listing = Listing(
             title=sanitize_text(title, 200),
@@ -124,10 +111,7 @@ class ListingService:
         if 'location' in data:
             listing.location = data['location']
         if 'expires_at' in data:
-            try:
-                listing.expires_at = datetime.fromisoformat(data['expires_at'].replace("Z", "+00:00"))
-            except ValueError:
-                raise ValueError("Invalid expires_at format")
+            listing.expires_at = _expiry(data['expires_at'])
         if 'swap_preferences' in data:
             listing.swap_preferences = data['swap_preferences']
         if 'description' in data:
